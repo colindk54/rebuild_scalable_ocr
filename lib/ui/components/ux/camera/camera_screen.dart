@@ -5,6 +5,7 @@ import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart
 import 'package:rebuild_scalable_ocr/core/platform_specific/camera/camera_control.dart';
 import 'package:rebuild_scalable_ocr/dependecy_injection.dart';
 import 'package:rebuild_scalable_ocr/ui/components/ux/camera/text_recognizer_painter.dart';
+import 'package:rebuild_scalable_ocr/ui/orientation/auto_orientation_display.dart';
 
 class CameraScreen extends StatefulWidget {
   final CameraDescription camera;
@@ -31,6 +32,7 @@ class _CameraScreenState extends State<CameraScreen> {
   double currentScale = 3;
   double baseScale = 3;
   CameraController? controller;
+  bool streaming = false;
 
   @override
   void initState() {
@@ -39,7 +41,7 @@ class _CameraScreenState extends State<CameraScreen> {
     startLiveFeed();
   }
 
-  void startLiveFeed() {
+  void startLiveFeed() async {
     controller = CameraController(
       widget.camera,
       ResolutionPreset.max,
@@ -47,15 +49,17 @@ class _CameraScreenState extends State<CameraScreen> {
       imageFormatGroup: cameraControl.getImageFormatGroup(),
     );
 
-    controller
+    await controller
         ?.initialize()
-        .then((_) {
+        .then((_) async {
           if (!mounted) {
             debugPrint('not mounted');
             return;
           }
 
-          controller?.startImageStream(_processCameraImage);
+          await startLiveStream();
+
+          // controller?.startImageStream(_processCameraImage);
           setState(() {});
         })
         .catchError((Object e) {
@@ -73,6 +77,20 @@ class _CameraScreenState extends State<CameraScreen> {
         });
   }
 
+  Future startLiveStream() async {
+    await controller?.startImageStream(_processCameraImage);
+    setState(() {
+      streaming = true;
+    });
+  }
+
+  Future stopLiveStrean() async {
+    await controller?.stopImageStream();
+    setState(() {
+      streaming = false;
+    });
+  }
+
   Future stopLiveFeed() async {
     await controller?.stopImageStream();
     await controller?.dispose();
@@ -86,7 +104,6 @@ class _CameraScreenState extends State<CameraScreen> {
   }
 
   Future _processCameraImage(CameraImage image) async {
-    return;
     print('cameraimage');
     final WriteBuffer allBytes = WriteBuffer();
     for (final Plane plane in image.planes) {
@@ -188,6 +205,7 @@ class _CameraScreenState extends State<CameraScreen> {
     final CameraController cameraController = controller!;
     const double previewAspectRatio = 0.5;
     return SizedBox(
+      key: cameraPrev,
       width: MediaQuery.of(context).size.width,
       height: MediaQuery.of(context).size.width / previewAspectRatio,
       child: AspectRatio(
@@ -199,6 +217,16 @@ class _CameraScreenState extends State<CameraScreen> {
         ),
       ),
     );
+  }
+
+  void toggleLiveFeed() {
+    if(streaming) {
+      stopLiveStrean();
+      return;
+    }
+
+    startLiveStream();
+
   }
 
   @override
@@ -214,6 +242,26 @@ class _CameraScreenState extends State<CameraScreen> {
               borderRadius: BorderRadius.circular(17),
             ),
           )
-        : liveFeedBody();
+        : Column(
+            children: [
+              Expanded(child: liveFeedBody()),
+              AutoOrientationDisplay(
+                children: [
+                  TextButton(
+                    onPressed: toggleLiveFeed,
+                    style: ButtonStyle(
+                      backgroundColor: WidgetStateProperty.resolveWith<Color>(
+                        (_) => streaming ? Colors.red : Colors.blue,
+                      ),
+                    ),
+                    child: Text(
+                      'Stream',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          );
   }
 }

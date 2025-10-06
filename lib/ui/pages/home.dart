@@ -37,7 +37,14 @@ class Home extends StatelessWidget {
                 return AutoOrientationDisplay(
                   children: [
                     Expanded(child: CameraBuilder(getScannedText: setText)),
-                    VerticalDivider(),
+                    OrientationBuilder(
+                      builder: (BuildContext context, Orientation orientation) {
+                        if (orientation == Orientation.landscape) {
+                          return VerticalDivider();
+                        }
+                        return Divider();
+                      },
+                    ),
                     Expanded(
                       child: DeviceOrientationBuilder(
                         builder:
